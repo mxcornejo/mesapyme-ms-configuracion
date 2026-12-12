@@ -9,6 +9,9 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/categorias")
 public class CategoriaController {
+    @org.springframework.beans.factory.annotation.Autowired
+    private jakarta.servlet.http.HttpServletRequest request;
+    private String actor(){return java.util.Objects.requireNonNullElse(request.getHeader("X-Sub"),"demo-local");}
     private final JdbcTemplate jdbc;
     public CategoriaController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
     public record Categoria(long id, String nombre, String descripcion, boolean activa, int version) {}
@@ -29,7 +32,7 @@ public class CategoriaController {
         validar(entrada);
         if (jdbc.queryForObject("SELECT COUNT(*) FROM categoria WHERE LOWER(nombre)=LOWER(?)", Integer.class, entrada.nombre().trim()) > 0)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La categoría ya existe");
-        jdbc.update("INSERT INTO categoria(nombre,descripcion,activa,version,autor_sub) VALUES (?,?,1,1,'demo-local')", entrada.nombre().trim(), entrada.descripcion());
+        jdbc.update("INSERT INTO categoria(nombre,descripcion,activa,version,autor_sub) VALUES (?,?,1,1,?)", entrada.nombre().trim(), entrada.descripcion(),actor());
         Long id = jdbc.queryForObject("SELECT id FROM categoria WHERE nombre=?", Long.class, entrada.nombre().trim());
         return buscar(id);
     }
@@ -37,12 +40,17 @@ public class CategoriaController {
         validar(entrada); buscar(id);
         if (jdbc.queryForObject("SELECT COUNT(*) FROM categoria WHERE LOWER(nombre)=LOWER(?) AND id<>?", Integer.class, entrada.nombre().trim(), id) > 0)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La categoría ya existe");
-        jdbc.update("UPDATE categoria SET nombre=?,descripcion=?,version=version+1,actualizada_en=CURRENT_TIMESTAMP WHERE id=?", entrada.nombre().trim(), entrada.descripcion(), id);
+        jdbc.update("UPDATE categoria SET nombre=?,descripcion=?,autor_sub=?,version=version+1,actualizada_en=CURRENT_TIMESTAMP WHERE id=?", entrada.nombre().trim(), entrada.descripcion(), actor(), id);
         return buscar(id);
     }
     @PatchMapping("/{id}/desactivar") public Categoria desactivar(@PathVariable long id) {
         Categoria actual = buscar(id);
-        if (actual.activa()) jdbc.update("UPDATE categoria SET activa=0,version=version+1,actualizada_en=CURRENT_TIMESTAMP WHERE id=?", id);
+        if (actual.activa()) jdbc.update("UPDATE categoria SET activa=0,autor_sub=?,version=version+1,actualizada_en=CURRENT_TIMESTAMP WHERE id=?", actor(), id);
+        return buscar(id);
+    }
+
+    @PatchMapping("/{id}/activar") public Categoria activar(@PathVariable long id) {
+        jdbc.update("UPDATE categoria SET activa=1,autor_sub=?,version=version+1,actualizada_en=CURRENT_TIMESTAMP WHERE activa=0 AND id=?",actor(),id);
         return buscar(id);
     }
 }
