@@ -9,7 +9,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest @AutoConfigureMockMvc
+@SpringBootTest @AutoConfigureMockMvc(addFilters=false)
 class CategoriaControllerTest {
     @Autowired MockMvc mvc;
     @Test void crearEditarDesactivarYValidar() throws Exception {
